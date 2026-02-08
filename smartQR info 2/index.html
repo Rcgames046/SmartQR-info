@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SmartQR info</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        :root { --p: #2563eb; --s: #0f172a; --danger: #ef4444; }
+        
+        /* THE FIX: Prevents "Pull-to-Refresh" when scrolling down */
+        html, body { 
+            overscroll-behavior-y: contain; 
+            margin: 0; 
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow-x: hidden;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: #cbd5e0; }
+        
+        /* AUTH SCREEN */
+        #auth-screen { position: fixed; inset: 0; background: var(--s); z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; padding: 30px; }
+        .login-card { background: rgba(255,255,255,0.1); padding: 30px; border-radius: 20px; width: 85%; max-width: 320px; text-align: center; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); }
+        .logo-lg { width: 100px; height: 100px; border-radius: 50%; margin-bottom: 15px; border: 3px solid var(--p); }
+
+        /* APP LAYOUT */
+        .app { width: 100%; max-width: 480px; background: white; min-height: 100vh; margin: 0 auto; display: none; flex-direction: column; }
+        header { background: var(--s); color: white; padding: 15px; text-align: center; font-weight: bold; border-bottom: 4px solid var(--p); display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .logo-sm { width: 30px; height: 30px; border-radius: 50%; }
+
+        .nav { display: flex; background: #1e293b; position: sticky; top: 0; z-index: 1000; }
+        .nav-btn { flex: 1; padding: 15px; border: none; background: none; color: #94a3b8; font-weight: bold; font-size: 13px; }
+        .nav-btn.active { color: white; background: var(--p); }
+
+        .content { padding: 20px; flex: 1; display: none; }
+        .content.active { display: block; }
+
+        /* INPUTS */
+        .section-head { background: #eff6ff; color: var(--p); padding: 10px; border-radius: 8px; font-size: 11px; font-weight: 900; margin: 15px 0 10px 0; text-transform: uppercase; border-left: 5px solid var(--p); }
+        .field { margin-bottom: 12px; }
+        label { display: block; font-size: 10px; font-weight: 800; color: #64748b; margin-bottom: 4px; }
+        input, textarea, select { width: 100%; padding: 12px; border: 2px solid #e5e7eb; border-radius: 10px; font-size: 15px; box-sizing: border-box; }
+
+        /* BUTTONS */
+        .btn { width: 100%; padding: 16px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+        .btn-p { background: var(--p); color: white; }
+        .btn-reset { background: var(--danger); color: white; }
+        .btn-wa { background: #25D366; color: white; }
+
+        /* SCANNER */
+        #reader { width: 100%; border-radius: 15px; overflow: hidden; background: #000; min-height: 280px; }
+        .res-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 15px; overflow: hidden; }
+        .res-row { padding: 10px 15px; border-bottom: 1px solid #e2e8f0; }
+        .res-label { font-size: 9px; color: var(--p); font-weight: 800; text-transform: uppercase; }
+        .res-value { font-size: 16px; font-weight: 600; color: #1e293b; display: block; }
+
+        #toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: var(--s); color: white; padding: 12px 25px; border-radius: 50px; transition: 0.5s; z-index: 10001; font-size: 14px; opacity: 0; visibility: hidden; }
+        #toast.show { opacity: 1; visibility: visible; }
+    </style>
+</head>
+<body>
+
+<div id="auth-screen">
+    <img src="https://i.postimg.cc/Hkr8T6tQ/smart-Qr-info-2d.jpg" class="logo-lg">
+    <h1 style="margin:0;">SmartQR info</h1>
+    <div class="login-card">
+        <input type="password" id="loginPass" placeholder="Access Password" style="text-align:center; margin-bottom:15px;">
+        <button class="btn btn-p" onclick="doLogin()">ENTER APP</button>
+    </div>
+</div>
+
+<div id="toast">Message</div>
+
+<div class="app" id="main-app">
+    <header>
+        <img src="https://i.postimg.cc/Hkr8T6tQ/smart-Qr-info-2d.jpg" class="logo-sm">
+        <span>SmartQR info</span>
+    </header>
+    
+    <div class="nav">
+        <button class="nav-btn active" id="t-gen" onclick="tab('gen')">CREATE</button>
+        <button class="nav-btn" id="t-scan" onclick="tab('scan')">SCANNER</button>
+        <button class="nav-btn" id="t-gal" onclick="tab('gal')">GALLERY</button>
+    </div>
+
+    <div id="gen" class="content active">
+        <div id="form-ui">
+            <div class="section-head">User Information</div>
+            <div class="field"><label>Full Name</label><input type="text" class="q-in" id="fn"></div>
+            <div class="field"><label>Email Address</label><input type="email" class="q-in" id="eml"></div>
+            <div class="field"><label>Mobile Number</label><input type="tel" class="q-in" id="pm"></div>
+            <div class="field"><label>Blood Group</label>
+                <select class="q-in" id="bg">
+                    <option value="">Select</option>
+                    <option>A+</option><option>A-</option><option>B+</option><option>B-</option>
+                    <option>O+</option><option>O-</option><option>AB+</option><option>AB-</option>
+                </select>
+            </div>
+            <div class="field"><label>Home Address</label><textarea class="q-in" id="ad" rows="2"></textarea></div>
+            <div class="section-head">Emergency Contacts</div>
+            <div class="field"><label>Primary Contact</label><input type="text" class="q-in" id="en1" placeholder="Name - Phone"></div>
+            <div class="field"><label>Alternate Contact</label><input type="text" class="q-in" id="en2" placeholder="Name - Phone"></div>
+            <button class="btn btn-p" onclick="generateQR()">GENERATE QR CODE</button>
+        </div>
+        
+        <div id="result-ui" style="display:none; text-align:center;">
+            <div id="canvas" style="display:inline-block; padding:15px; background:white; border:1px solid #ddd; border-radius:10px; margin-top:10px;"></div>
+            <button id="svBtn" class="btn btn-p" onclick="saveToGallery()">✅ SAVE TO MY GALLERY</button>
+            <button class="btn btn-reset" onclick="forceManualReset()">🔄 RESET / NEW QR</button>
+        </div>
+    </div>
+
+    <div id="scan" class="content">
+        <div id="reader-container">
+            <div id="reader"></div>
+        </div>
+        <div id="scan-res" style="display:none;">
+            <div class="section-head">Scanned Details</div>
+            <div class="res-card" id="resList"></div>
+            <button class="btn btn-reset" onclick="forceManualReset()">❌ CLOSE SCANNER</button>
+        </div>
+    </div>
+
+    <div id="gal" class="content"><div id="galleryBox"></div></div>
+</div>
+
+<script>
+    let scanner = null;
+    let currentData = null;
+
+    function doLogin() {
+        if(document.getElementById('loginPass').value) {
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('main-app').style.display = 'flex';
+        }
+    }
+
+    function showToast(m) {
+        const t = document.getElementById('toast');
+        t.innerText = m; t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    function tab(name) {
+        document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(name).classList.add('active');
+        document.getElementById('t-' + name).classList.add('active');
+        if(name === 'scan') startScanner(); else stopScanner();
+        if(name === 'gal') loadGallery();
+    }
+
+    // THE IMPROVED RESET (No refreshing the page)
+    function forceManualReset() {
+        stopScanner();
+        document.querySelectorAll('.q-in').forEach(el => el.value = "");
+        document.getElementById('canvas').innerHTML = "";
+        document.getElementById('form-ui').style.display = "block";
+        document.getElementById('result-ui').style.display = "none";
+        document.getElementById('scan-res').style.display = "none";
+        document.getElementById('reader-container').style.display = "block";
+        document.getElementById('svBtn').style.display = "flex";
+        tab('gen');
+        showToast("🔄 Application Reset Successfully");
+    }
+
+    function generateQR() {
+        const d = { f:document.getElementById('fn').value, e:document.getElementById('eml').value, p:document.getElementById('pm').value, b:document.getElementById('bg').value, a:document.getElementById('ad').value, c1:document.getElementById('en1').value, c2:document.getElementById('en2').value };
+        if(!d.f || !d.p) return showToast("Name & Mobile required");
+        currentData = d;
+        document.getElementById('canvas').innerHTML = "";
+        new QRCode(document.getElementById('canvas'), { text: JSON.stringify(d), width: 220, height: 220 });
+        document.getElementById('form-ui').style.display = "none";
+        document.getElementById('result-ui').style.display = "block";
+    }
+
+    async function startScanner() {
+        if(!scanner) scanner = new Html5Qrcode("reader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+        scanner.start({ facingMode: "environment" }, config, (text) => {
+            try {
+                const data = JSON.parse(text);
+                renderScan(data);
+                stopScanner();
+            } catch(e) { showToast("Invalid SmartQR code"); }
+        }).catch(err => { showToast("Camera Error"); });
+    }
+
+    async function stopScanner() {
+        if(scanner && scanner.isScanning) {
+            try { await scanner.stop(); } catch(e) {}
+        }
+    }
+
+    function renderScan(d) {
+        document.getElementById('reader-container').style.display = 'none';
+        document.getElementById('scan-res').style.display = 'block';
+        const rows = [ {l:'Name',v:d.f},{l:'Email',v:d.e},{l:'Mobile',v:d.p},{l:'Blood',v:d.b},{l:'Address',v:d.a},{l:'Emergency 1',v:d.c1},{l:'Emergency 2',v:d.c2} ];
+        document.getElementById('resList').innerHTML = rows.map(r => `
+            <div class="res-row"><span class="res-label">${r.l}</span><span class="res-value">${r.v || 'N/A'}</span></div>
+        `).join('');
+    }
+
+    function saveToGallery() {
+        const img = document.querySelector('#canvas img').src;
+        let gal = JSON.parse(localStorage.getItem('smartqr_final_v5') || '[]');
+        gal.push({ id: Date.now(), name: currentData.f, img: img });
+        localStorage.setItem('smartqr_final_v5', JSON.stringify(gal));
+        showToast("✅ Added to Gallery");
+        document.getElementById('svBtn').style.display = "none";
+    }
+
+    function loadGallery() {
+        const box = document.getElementById('galleryBox');
+        const gal = JSON.parse(localStorage.getItem('smartqr_final_v5') || '[]');
+        box.innerHTML = gal.length ? '' : '<p style="text-align:center; padding-top:50px; color:#64748b;">Gallery is empty.</p>';
+        gal.forEach(i => {
+            const div = document.createElement('div');
+            div.style = "background:white; padding:15px; border-radius:15px; margin-bottom:15px; text-align:center; border:1px solid #ddd;";
+            div.innerHTML = `
+                <img src="${i.img}" style="width:160px;"><br>
+                <b>${i.name}</b><br>
+                <button class="btn btn-wa" onclick="shareMe('${i.img}')">SHARE QR</button>
+                <button onclick="delMe(${i.id})" style="color:red; background:none; border:none; margin-top:15px;">Delete</button>
+            `;
+            box.appendChild(div);
+        });
+    }
+
+    async function shareMe(b64) {
+        const blob = await (await fetch(b64)).blob();
+        const file = new File([blob], 'SmartQR.png', {type:'image/png'});
+        if(navigator.share) navigator.share({files:[file]});
+    }
+
+    function delMe(id) {
+        let gal = JSON.parse(localStorage.getItem('smartqr_final_v5') || '[]');
+        gal = gal.filter(i => i.id !== id);
+        localStorage.setItem('smartqr_final_v5', JSON.stringify(gal));
+        loadGallery();
+    }
+</script>
+</body>
+</html>
